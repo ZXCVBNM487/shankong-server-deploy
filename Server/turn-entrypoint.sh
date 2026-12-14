@@ -40,6 +40,16 @@ if [ "${RELAY_POLICY:-off}" != "off" ]; then
     echo "static-auth-secret=${TURN_SECRET}"
   } >> "$CONF"
 
+  # Behind NAT the allocation must advertise the public address, otherwise
+  # peers receive an unreachable private candidate.
+  if [ -n "${TURN_EXTERNAL_IP:-}" ]; then
+    if [ "$LISTEN_IP" != "0.0.0.0" ] && [ "$LISTEN_IP" != "$TURN_EXTERNAL_IP" ]; then
+      echo "external-ip=${TURN_EXTERNAL_IP}/${LISTEN_IP}" >> "$CONF"
+    else
+      echo "external-ip=${TURN_EXTERNAL_IP}" >> "$CONF"
+    fi
+  fi
+
   # Encrypted relay channel. TLS is required by default: a relay without it
   # exposes connection metadata and is easier to block, so a missing certificate
   # stops startup instead of quietly downgrading to a plaintext relay.

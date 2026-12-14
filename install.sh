@@ -219,12 +219,21 @@ main() {
   fi
   if [ "$regenerate" = 1 ]; then
     [ -f "$env_file" ] && cp "$env_file" "$env_file.bak"
-    local turn_secret turn_urls
+    local turn_secret turn_urls listen_ip external_ip
     turn_secret="$(gen_secret)"
     if [ "$relay" = "off" ]; then
       turn_urls=""
     else
       turn_urls="turns:${domain}:5349?transport=tcp"
+    fi
+    # coturn must listen on a real interface; an empty value breaks compose.
+    listen_ip="$(ip -4 route get 1.1.1.1 2>/dev/null | sed -n 's/.*src \([0-9.]*\).*/\1/p' | head -1)"
+    [ -n "$listen_ip" ] || listen_ip="0.0.0.0"
+    # Behind NAT the relay has to advertise the public address.
+    external_ip="${SHANKONG_EXTERNAL_IP:-}"
+    if [ -z "$external_ip" ] && [ "$relay" != "off" ]; then
+      external_ip="$(curl -fsS --max-time 6 https://ipinfo.io/ip 2>/dev/null || true)"
+      [ -n "$external_ip" ] && info "检测到公网 IP: $external_ip (已写入 TURN_EXTERNAL_IP)"
     fi
     umask 077
     {
@@ -232,12 +241,13 @@ main() {
       echo "SERVICE_GID=$(id -g)"
       echo "SIGNAL_PORT=8787"
       echo "STUN_DOMAIN=${domain}"
-      echo "STUN_LISTEN_IP="
+      echo "STUN_LISTEN_IP=${listen_ip}"
       echo "STUN_PORT=3478"
       echo "RELAY_POLICY=${relay}"
       echo "TURN_URLS=${turn_urls}"
       echo "TURN_SECRET=${turn_secret}"
       echo "TURN_TLS_PORT=5349"
+      echo "TURN_EXTERNAL_IP=${external_ip}"
       echo "TURN_CERT_FILE=/etc/turn/certs/fullchain.pem"
       echo "TURN_KEY_FILE=/etc/turn/certs/privkey.pem"
       echo "TURN_REQUIRE_TLS=1"

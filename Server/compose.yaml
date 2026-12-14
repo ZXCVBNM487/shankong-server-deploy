@@ -20,7 +20,9 @@ services:
       ACCOUNT_DB: /var/lib/shankong/accounts.sqlite
       SMTP_HOST: "${SMTP_HOST:-smtp.qq.com}"
       SMTP_PORT: "${SMTP_PORT:-465}"
-      SMTP_USER: "${SMTP_USER:?设置 SMTP_USER}"
+      # Empty is allowed: config.mjs runs the server without mail when both the
+      # user and the password are empty. Email sign-in is then unavailable.
+      SMTP_USER: "${SMTP_USER:-}"
       SMTP_PASSWORD_FILE: /run/shankong/smtp.secret
       MAX_CONNECTIONS: "${MAX_CONNECTIONS:-512}"
       MAX_CONNECTIONS_PER_IP: "${MAX_CONNECTIONS_PER_IP:-32}"
@@ -59,13 +61,16 @@ services:
     environment:
       RELAY_POLICY: "${RELAY_POLICY:-off}"
       TURN_SECRET: "${TURN_SECRET:-}"
-      TURN_LISTEN_IP: "${STUN_LISTEN_IP:?设置 STUN_LISTEN_IP}"
+      TURN_LISTEN_IP: "${STUN_LISTEN_IP:-0.0.0.0}"
       TURN_PORT: "${STUN_PORT:-3478}"
       TURN_TLS_PORT: "${TURN_TLS_PORT:-5349}"
       TURN_DOMAIN: "${STUN_DOMAIN:?设置 STUN_DOMAIN}"
       TURN_REQUIRE_TLS: "${TURN_REQUIRE_TLS:-1}"
       TURN_CERT_FILE: "${TURN_CERT_FILE:-}"
       TURN_KEY_FILE: "${TURN_KEY_FILE:-}"
+      # Behind NAT the relay must advertise the public address; set
+      # TURN_EXTERNAL_IP to the public IP to emit external-ip in the config.
+      TURN_EXTERNAL_IP: "${TURN_EXTERNAL_IP:-}"
     entrypoint: ["/bin/sh", "/etc/turn/entrypoint.sh"]
     volumes:
       - type: bind
