@@ -18,7 +18,22 @@ less install.sh
 sudo bash install.sh
 ```
 
-脚本会：检查系统与依赖 → 克隆本仓库 → 交互收集配置 → 随机生成 `TURN_SECRET` → 用 Docker Compose 启动信令与 coturn。
+脚本会：检查系统与依赖 → 下载并解压服务端代码 → 交互收集配置 → 随机生成 `TURN_SECRET` → 用 Docker Compose 启动信令与 coturn。
+
+**只依赖 `curl`、`tar`、`openssl`**——不需要 git，代码以压缩包下载。
+
+### 无人值守安装
+
+配置项都可以用环境变量提供，再加 `-y` 自动确认：
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/ZXCVBNM487/shankong-server-deploy/main/install.sh \
+  | sudo env SHANKONG_DOMAIN=signal.example.com \
+         SHANKONG_RELAY_POLICY=off \
+         SHANKONG_SMTP_USER=you@example.com \
+         SHANKONG_SMTP_PASSWORD=你的授权码 \
+         bash -s -- -y
+```
 
 ## 脚本不会做的事
 

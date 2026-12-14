@@ -7,9 +7,11 @@
 set -Eeuo pipefail
 
 REPO_URL="${SHANKONG_REPO:-https://github.com/ZXCVBNM487/shankong-server-deploy.git}"
+TARBALL_URL="${SHANKONG_TARBALL:-https://codeload.github.com/ZXCVBNM487/shankong-server-deploy/tar.gz/refs/heads/main}"
 INSTALL_DIR="${SHANKONG_DIR:-/opt/shankong-server}"
 NODE_MAJOR_MIN=22
 NODE_MINOR_MIN=13
+ASSUME_YES=0
 
 c_red()   { printf '\033[31m%s\033[0m\n' "$*"; }
 c_green() { printf '\033[32m%s\033[0m\n' "$*"; }
@@ -28,6 +30,7 @@ usage() {
 选项:
   -h, --help        显示本说明
   --dir <路径>      安装目录 (默认 /opt/shankong-server)
+  -y, --yes         自动确认所有提问 (配合环境变量可无人值守安装)
 
 环境变量 (设置后跳过对应交互提问):
   SHANKONG_DOMAIN         信令域名，例如 signal.example.com
@@ -61,8 +64,9 @@ check_linux() {
 have() { command -v "$1" >/dev/null 2>&1; }
 
 check_tools() {
+  # Only curl is strictly required: code is fetched as a tarball, so git is optional.
   local missing=()
-  for t in git curl openssl; do have "$t" || missing+=("$t"); done
+  for t in curl tar openssl; do have "$t" || missing+=("$t"); done
   [ ${#missing[@]} -eq 0 ] || die "缺少依赖: ${missing[*]}。请先安装后重试。"
 }
 
@@ -103,6 +107,7 @@ ask_secret() {
 
 confirm() {
   local prompt="$1" answer
+  [ "$ASSUME_YES" = 1 ] && { info "$prompt -> 已自动确认 (--yes)"; return 0; }
   read -r -p "$prompt [y/N]: " answer || true
   [[ "$answer" =~ ^[Yy]$ ]]
 }
@@ -115,6 +120,7 @@ main() {
   while [ $# -gt 0 ]; do
     case "$1" in
       -h|--help) usage; exit 0 ;;
+      -y|--yes) ASSUME_YES=1; shift ;;
       --dir) [ $# -ge 2 ] || die "--dir 需要一个路径"; INSTALL_DIR="$2"; shift 2 ;;
       *) die "未知选项: $1 (用 --help 查看说明)" ;;
     esac
@@ -174,13 +180,30 @@ main() {
   fi
 
   step "3/6 拉取代码"
-  if [ -d "$INSTALL_DIR/.git" ]; then
-    info "已存在安装目录, 拉取最新代码..."
-    git -C "$INSTALL_DIR" pull --ff-only || die "更新失败, 请检查网络或手工处理 $INSTALL_DIR"
-  else
-    git clone --depth 1 "$REPO_URL" "$INSTALL_DIR" || die "克隆失败: $REPO_URL"
-  fi
   local server_dir="$INSTALL_DIR/Server"
+  if [ -f "$server_dir/index.mjs" ]; then
+    info "已存在安装目录, 保留现有代码 (删除 $INSTALL_DIR 可重新下载)"
+  else
+    mkdir -p "$INSTALL_DIR"
+    local tmp
+    tmp="$(mktemp -d)"
+    # Tarball keeps git optional: a fresh server only needs curl and tar.
+    if curl -fsSL "$TARBALL_URL" -o "$tmp/src.tar.gz" && tar -xzf "$tmp/src.tar.gz" -C "$tmp"; then
+      local extracted
+      extracted="$(find "$tmp" -maxdepth 1 -type d -name 'shankong-server-deploy-*' | head -1)"
+      [ -n "$extracted" ] || die "压缩包结构不对, 未找到源码目录"
+      cp -a "$extracted/." "$INSTALL_DIR/"
+      c_green "  已下载并解压到 $INSTALL_DIR"
+    elif have git; then
+      info "压缩包下载失败, 改用 git 克隆..."
+      rm -rf "$INSTALL_DIR"
+      git clone --depth 1 "$REPO_URL" "$INSTALL_DIR" || die "克隆失败: $REPO_URL"
+    else
+      rm -rf "$tmp"
+      die "下载失败, 且本机没有 git。请检查网络后重试。"
+    fi
+    rm -rf "$tmp"
+  fi
   [ -f "$server_dir/index.mjs" ] || die "仓库结构不对, 找不到 $server_dir/index.mjs"
 
   step "4/6 生成配置"
