@@ -18,7 +18,6 @@ REQUIRE_TLS="${TURN_REQUIRE_TLS:-1}"
   echo "listening-ip=${LISTEN_IP}"
   echo "listening-port=${PORT}"
   echo "fingerprint"
-  echo "lt-cred-mech"
   echo "no-cli"
   echo "log-file=stdout"
   echo "pidfile=/tmp/turnserver.pid"
@@ -35,7 +34,10 @@ if [ "${RELAY_POLICY:-off}" != "off" ]; then
     echo "RELAY_POLICY is not off but TURN_SECRET is empty" >&2
     exit 1
   fi
+  # lt-cred-mech (-a) and no-auth (-z) are mutually exclusive in coturn, so the
+  # credential mechanism is only enabled on the relay path.
   {
+    echo "lt-cred-mech"
     echo "use-auth-secret"
     echo "static-auth-secret=${TURN_SECRET}"
   } >> "$CONF"
