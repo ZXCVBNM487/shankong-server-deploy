@@ -41,6 +41,26 @@ curl -fsSL https://raw.githubusercontent.com/ZXCVBNM487/shankong-server-deploy/m
 - **不会覆盖已有 `.env`**。询问后才会重新生成，原文件备份为 `.env.bak`。
 - **不会上传任何密钥**。`TURN_SECRET` 用 `openssl rand` 在本机生成，只写入本机 `.env`（权限 600）。
 
+## 安装完成后会给你什么
+
+脚本最后会打印连接信息，直接填进闪控客户端：
+
+```
+客户端连接信息 (填到闪控客户端的设置里):
+    wss://signal.example.com/ws
+
+中继已开启 (auto)。共享密钥仅服务端使用, 不要发给任何人:
+    TURN_SECRET=xxxxxxxxxxxxxxxxxxxxxxxx
+
+配置文件: /opt/shankong-server/Server/.env (权限 600, 含密钥, 请勿外发或提交到仓库)
+```
+
+- **信令地址**：客户端设置里要填的 WSS 地址。
+- **TURN_SECRET**：只有开启中继时才有意义。它是服务端与 coturn 之间的共享密钥，**客户端不需要它**，也不该发给任何人。
+- 中继关闭（`off`）时不会打印密钥，因为用不上。
+
+以上信息是从 `.env` 实际读回来的，所以即使你选择保留已有配置，显示的也和真正生效的一致。
+
 ## 端口
 
 | 端口 | 用途 | 何时需要 |

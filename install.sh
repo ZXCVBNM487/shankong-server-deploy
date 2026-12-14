@@ -279,10 +279,37 @@ main() {
   step "6/6 完成"
   c_green "  安装完成"
   echo
+
+  # Read back from .env so the summary reflects what is actually in effect,
+  # even when an existing .env was kept instead of regenerated.
+  local final_domain final_relay final_secret
+  final_domain="$(sed -n 's/^STUN_DOMAIN=//p' "$env_file" | head -1)"
+  final_relay="$(sed -n 's/^RELAY_POLICY=//p' "$env_file" | head -1)"
+  final_secret="$(sed -n 's/^TURN_SECRET=//p' "$env_file" | head -1)"
+  [ -n "$final_domain" ] || final_domain="$domain"
+  [ -n "$final_relay" ] || final_relay="$relay"
+
+  info "客户端连接信息 (填到闪控客户端的设置里):"
+  c_green "    wss://${final_domain}/ws"
+  echo
+  if [ "$final_relay" != "off" ]; then
+    info "中继已开启 (${final_relay})。共享密钥仅服务端使用, 不要发给任何人:"
+    if [ -n "$final_secret" ]; then
+      c_yellow "    TURN_SECRET=${final_secret}"
+    else
+      c_yellow "    未在 .env 中找到 TURN_SECRET, 请检查 $env_file"
+    fi
+  else
+    info "中继未开启 (off), 客户端只走 STUN, 无需中继密钥。"
+  fi
+  echo
+  info "配置文件: $env_file (权限 600, 含密钥, 请勿外发或提交到仓库)"
+  [ -n "$smtp_user" ] && info "发件账号: $smtp_user"
+  echo
   info "请确认防火墙放行:"
   info "  TCP 80 / 443   —— Caddy (WSS 信令)"
   info "  UDP 3478       —— STUN"
-  [ "$relay" != "off" ] && info "  TCP 5349       —— 加密中继 (turns:)"
+  [ "$final_relay" != "off" ] && info "  TCP 5349       —— 加密中继 (turns:)"
   echo
   info "健康检查:  curl http://127.0.0.1:8787/healthz"
   info "查看日志:  cd $server_dir && docker compose logs -f"
